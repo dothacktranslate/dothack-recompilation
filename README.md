@@ -95,6 +95,45 @@ The immediate priorities are:
 
 Development currently uses the `build/app` CMake tree.
 
+### Preparing game files and generated code
+
+Extract the INFECTION disc into `game/infection/` (the runtime uses the ELF's
+directory as the CD root), then generate the recompiled sources:
+
+```bash
+# Build the recompiler (separate tree)
+cmake -S extern/PS2Recomp -B build/recomp -G Ninja -DCMAKE_BUILD_TYPE=Release \
+    -DPS2X_BUILD_RECOMP=ON -DPS2X_BUILD_RUNTIME=OFF -DPS2X_BUILD_ANALYZER=OFF \
+    -DPS2X_BUILD_TEST=OFF -DPS2X_BUILD_STUDIO=OFF
+cmake --build build/recomp
+
+# Main executable
+./build/recomp/ps2xRecomp/ps2_recomp config/recomp/SLUS_202.67.toml
+
+# MWo3 code overlays (DATA/DEMO.PRG, TOPPAGE.PRG, DESKTOP.PRG, GCMN.PRG)
+python3 tools/scripts/prepare_mwo3_overlays.py game/infection
+for o in DEMO TOPPAGE DESKTOP GCMN; do
+    ./build/recomp/ps2xRecomp/ps2_recomp config/recomp/overlays/$o.toml
+done
+```
+
+The overlays are all loaded at `0x00400800`. Each one is recompiled in
+PS2Recomp's overlay mode into `generated/overlays/<NAME>/`, inside its own C++
+namespace, and registers its function table with the runtime. At dispatch time
+the runtime picks the overlay whose 64-byte MWo3 header currently matches guest
+memory at the load address.
+
+`prepare_mwo3_overlays.py` writes the overlay function maps to
+`config/symbols/overlays/` and the recompiler configs to
+`config/recomp/overlays/`. The analysis ELFs it builds under `build/overlays/`
+contain game code and must not be committed.
+
+### Building the runner
+
+On Linux you need CMake, Ninja, a C++20 compiler, and development packages for
+X11/GL, ALSA/PulseAudio, and FFmpeg. On immutable distributions such as
+Bazzite or Silverblue, a Fedora distrobox works well.
+
 From the repository root:
 
 ```bash
