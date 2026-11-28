@@ -65,3 +65,24 @@ Before tonight the build stopped at the first jump into DEMO.PRG.
 - Confirm the title's expected input edge (Start) once something renders.
 - Consider upstreaming the generic fixes (overlay mode, BC2, semaphores) to
   PS2Recomp.
+
+## Follow-up (2026-11-28): white screen root cause
+
+The "VU1 output is wrong" lead turned out to be bad *input*: the 17-qword
+matrix/light UNPACK the game sends to VU1 was all zeros. Traced back:
+
+- `R5900Context` zeroed VF0 for every thread created by `StartThread` (only
+  the main context re-set it). .hack's 3D scene thread therefore computed
+  `sceVu0UnitMatrix` and every `* vf0w` product as zero, so all ccCoord
+  local/world matrices and the camera matrix were zero. Fixed in the
+  constructor.
+- Recompiler `vsqi`/`vsqd` swapped their register fields (corrupting vi0 in
+  `ccCoord::_SetLWMatrix`); VU0 macro loads/stores now hit VU0 data memory.
+- All `sceVu0*` HLE stubs removed from `config/recomp/SLUS_202.67.toml`
+  (the `sceVu0MulMatrix` stub had its operands reversed); libvu0 is now
+  recompiled from the original code.
+- Also: DMA chain tags honour the SPR address bit; VIF UNPACK V4-5 expands
+  channels to 8 bits.
+
+New tools: `PS2X_VU1_DUMP_DIR`, `PS2X_TRACE_UNPACK`, `PS2X_TRACE_VIFCODE`,
+and `tools/scripts/vudis.py` (VU microcode disassembler).
