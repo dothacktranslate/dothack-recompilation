@@ -43,11 +43,17 @@ Before tonight the build stopped at the first jump into DEMO.PRG.
 
 ## Open issues / best leads
 
-1. **White screen after the opening: nothing is drawn.** A GS dump during it
-   (`PS2X_GS_DUMP_AT=168`) shows clean texture uploads, context setup and
-   TRI_STRIP PRIM writes, but zero completed draws. 3D geometry normally
-   arrives from VU1 microcode via XGKICK (PATH1), so VU1 execution/XGKICK is
-   the prime suspect.
+1. **White screen after the opening: nothing is drawn — VU1 output is wrong.**
+   A GS dump during it (`PS2X_GS_DUMP_AT=168`) shows clean texture uploads
+   and context setup but zero completed draws. VU1 *is* XGKICKing (~3k PATH1
+   packets per 16k submits). A sample packet decodes as a correct GIF tag
+   (PACKED, NLOOP 4, regs FOG/ST/RGBAQ/XYZ2, PRIM = TME+IIP+FGE+ABE triangle
+   strip), but every vertex has **X = Y = Z = 0 with ADC set** and garbage
+   ST/Q. So the game's VU1 microcode runs and frames packets, but its
+   transform results are wrong: either the VU1 interpreter mis-executes this
+   microcode, or vertex/matrix input (VIF1 UNPACK into VU1 data memory) is
+   wrong. `PS2X_TRACE_GIF=1` prints sample PATH1 packets (`[gif-path1]`) and
+   per-path counts (`[gif-paths]`).
 2. **Second OPENING.PSS playback is black** (movie threads run; first
    playback was fine). Likely playback state in the project's MPEG/IPU
    path isn't reset between movies.
